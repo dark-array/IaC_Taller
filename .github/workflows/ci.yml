@@ -1,0 +1,93 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: write
+  id-token: write
+
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - run: dotnet restore Asistencia.sln
+      - run: dotnet build Asistencia.sln -c Release --no-restore
+      - run: dotnet test Asistencia.sln -c Release --no-build
+      - run: docker build -t asistencia-api:ci .
+
+  terraform:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        cloud: [azure, aws, local]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.9.8"
+      - name: fmt
+        run: terraform fmt -check -recursive infra/terraform
+      - name: validate
+        working-directory: infra/terraform/envs/${{ matrix.cloud }}
+        run: |
+          terraform init -backend=false
+          terraform validate
+
+  bicep:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/cli@v2
+        with:
+          inlineScript: az bicep build --file infra/bicep/main.bicep
+
+  wrangler:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: examples/cloudflare-worker
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - run: npm install
+      - run: npm run check
+
+  plan-comment:
+    if: github.event_name == 'pull_request'
+    needs: [terraform]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.9.8"
+      - name: Plan local (sin credenciales de nube)
+        id: plan
+        working-directory: infra/terraform/envs/local
+        run: |
+          terraform init -backend=false
+          terraform plan -var-file=dev.tfvars -no-color > /tmp/tfplan.txt || true
+          echo "plan<<EOF" >> "$GITHUB_OUTPUT"
+          head -c 60000 /tmp/tfplan.txt >> "$GITHUB_OUTPUT"
+          echo "EOF" >> "$GITHUB_OUTPUT"
+        continue-on-error: true
+      - name: Comentar plan en PR
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const body = `### Terraform plan (local)\n\`\`\`\n${{ steps.plan.outputs.plan || 'Plan no disponible en CI sin LocalStack.' }}\n\`\`\``;
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              body
+            });

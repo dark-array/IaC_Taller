@@ -1,0 +1,29 @@
+{
+  "name": "IaC Taller Asistencia",
+  "image": "mcr.microsoft.com/devcontainers/dotnet:8.0",
+  "features": {
+    "ghcr.io/devcontainers/features/docker-in-docker:2": {},
+    "ghcr.io/devcontainers/features/node:1": { "version": "lts" },
+    "ghcr.io/devcontainers/features/azure-cli:1": {},
+    "ghcr.io/devcontainers/features/aws-cli:1": {},
+    "ghcr.io/devcontainers/features/terraform:1": { "version": "1.9.8" }
+  },
+  "forwardPorts": [8080, 1433, 4566, 8787],
+  "portsAttributes": {
+    "8080": { "label": "API", "visibility": "public" },
+    "4566": { "label": "LocalStack" },
+    "8787": { "label": "Wrangler" }
+  },
+  "postCreateCommand": "bash .devcontainer/post-create.sh",
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "ms-dotnettools.csharp",
+        "HashiCorp.terraform",
+        "ms-azuretools.vscode-bicep",
+        "ms-azuretools.vscode-docker"
+      ]
+    }
+  },
+  "remoteUser": "vscode"
+}

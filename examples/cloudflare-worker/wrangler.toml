@@ -1,0 +1,23 @@
+name = "asistencia-cf"
+main = "src/index.js"
+compatibility_date = "2025-11-01"
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+
+# routes = [
+#   { pattern = "asistencia.example.com", custom_domain = true }
+# ]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "asistencia_db"
+database_id = "PLACEHOLDER_D1_DATABASE_ID"
+
+[triggers]
+crons = ["0 8 * * *"]
+
+[vars]
+CLOUD = "cloudflare"
+APP_VERSION = "0.1.0"

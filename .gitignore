@@ -1,0 +1,42 @@
+## .NET
+bin/
+obj/
+*.user
+*.suo
+uploads/
+
+## Secrets / local
+.env
+.env.*
+!.env.example
+.dev.vars
+*.pfx
+*.pem
+secrets/
+credentials.json
+
+## Terraform
+**/.terraform/
+**/*.tfstate
+**/*.tfstate.*
+**/*.tfvars
+!**/dev.tfvars
+!**/prod.tfvars
+!**/terraform.tfvars.example
+crash.log
+override.tf
+*_override.tf
+
+## Node / Wrangler
+node_modules/
+.wrangler/
+dist/
+
+## IDE / OS
+.vs/
+.idea/
+.DS_Store
+Thumbs.db
+
+## Docker
+*.log

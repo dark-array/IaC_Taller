@@ -1,0 +1,13 @@
+project_name      = "asistencia"
+environment       = "dev"
+region            = "us-east-1"
+image_tag         = "1.0.0"
+min_replicas      = 1
+max_replicas      = 2
+cpu               = 256
+memory            = 512
+db_mode           = "shared"
+enable_cloudflare = false
+cloudflare_zone   = "universidad.example"
+owner             = "equipo-iac"
+db_admin_password = "PLACEHOLDER_SOLO_TALLER"

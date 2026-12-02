@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Asistencia IaC</title>
+  <style>
+    :root { font-family: "Segoe UI", system-ui, sans-serif; color: #0f172a; background: #f8fafc; }
+    body { margin: 0; padding: 1.5rem; max-width: 960px; margin-inline: auto; }
+    h1 { margin: 0 0 .5rem; font-size: 1.75rem; }
+    #info {
+      background: #0f172a; color: #e2e8f0; padding: 1.25rem 1.5rem;
+      border-radius: 12px; font-size: 1.35rem; line-height: 1.5; margin: 1rem 0 1.5rem;
+      white-space: pre-wrap;
+    }
+    table { width: 100%; border-collapse: collapse; background: #fff; }
+    th, td { text-align: left; padding: .65rem .75rem; border-bottom: 1px solid #e2e8f0; }
+    th { background: #e2e8f0; }
+    form { display: flex; gap: .5rem; flex-wrap: wrap; margin-bottom: 1rem; }
+    input, button { padding: .55rem .75rem; font-size: 1rem; }
+    button { cursor: pointer; background: #0369a1; color: #fff; border: 0; border-radius: 8px; }
+  </style>
+</head>
+<body>
+  <h1>Asistencia — taller IaC</h1>
+  <p>Misma app, distinto destino. El bloque grande es <code>/info</code>.</p>
+  <div id="info">Cargando /info…</div>
+
+  <form id="form">
+    <input name="nombre" placeholder="Nombre" required />
+    <input name="carnet" placeholder="Carnet" required />
+    <button type="submit">Agregar</button>
+  </form>
+
+  <table>
+    <thead>
+      <tr><th>Id</th><th>Nombre</th><th>Carnet</th><th>Presente</th><th>Fecha</th></tr>
+    </thead>
+    <tbody id="rows"></tbody>
+  </table>
+
+  <script>
+    async function loadInfo() {
+      const r = await fetch('/info');
+      const j = await r.json();
+      document.getElementById('info').textContent =
+        `Nube: ${j.nube}\nRegión: ${j.region}\nHost: ${j.host}\nVersión: ${j.version}\nDespliegue: ${j.fechaDespliegue}\nStorage: ${j.storageProvider}`;
+    }
+    async function loadEstudiantes() {
+      const r = await fetch('/estudiantes');
+      const list = await r.json();
+      document.getElementById('rows').innerHTML = list.map(e =>
+        `<tr><td>${e.id}</td><td>${e.nombre}</td><td>${e.carnet}</td><td>${e.presente}</td><td>${new Date(e.fecha).toLocaleString()}</td></tr>`
+      ).join('');
+    }
+    document.getElementById('form').addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const fd = new FormData(ev.target);
+      await fetch('/estudiantes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ nombre: fd.get('nombre'), carnet: fd.get('carnet'), presente: true })
+      });
+      ev.target.reset();
+      await loadEstudiantes();
+    });
+    loadInfo();
+    loadEstudiantes();
+    setInterval(loadInfo, 5000);
+  </script>
+</body>
+</html>

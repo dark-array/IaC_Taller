@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Asistencia Cloudflare</title>
+    <style>
+      body {
+        max-width: 56rem;
+        margin: 3rem auto;
+        padding: 0 1rem;
+        font-family: system-ui, sans-serif;
+        color: #172033;
+      }
+      #info {
+        margin: 2rem 0;
+        padding: 1.5rem;
+        border-radius: 0.75rem;
+        background: #f0f4ff;
+        font-size: clamp(1.5rem, 5vw, 3rem);
+        font-weight: 700;
+      }
+      li {
+        padding: 0.5rem 0;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Control de asistencia</h1>
+    <section id="info" aria-live="polite">Cargando infraestructura…</section>
+
+    <h2>Estudiantes</h2>
+    <ul id="estudiantes">
+      <li>Cargando…</li>
+    </ul>
+
+    <script>
+      async function cargar() {
+        const [infoResponse, estudiantesResponse] = await Promise.all([
+          fetch("/api/info"),
+          fetch("/api/estudiantes"),
+        ]);
+
+        if (!infoResponse.ok || !estudiantesResponse.ok) {
+          throw new Error("No fue posible cargar los datos.");
+        }
+
+        const [info, estudiantes] = await Promise.all([
+          infoResponse.json(),
+          estudiantesResponse.json(),
+        ]);
+
+        document.querySelector("#info").textContent =
+          `${info.nube} · ${info.region} · v${info.version}`;
+
+        const lista = document.querySelector("#estudiantes");
+        lista.replaceChildren(
+          ...(estudiantes.length
+            ? estudiantes.map((estudiante) => {
+                const item = document.createElement("li");
+                item.textContent =
+                  `${estudiante.nombre} (${estudiante.carnet}) — ` +
+                  (estudiante.presente ? "Presente" : "Ausente");
+                return item;
+              })
+            : [document.createTextNode("No hay estudiantes registrados.")]),
+        );
+      }
+
+      cargar().catch((error) => {
+        document.querySelector("#info").textContent = error.message;
+        document.querySelector("#estudiantes").replaceChildren();
+      });
+    </script>
+  </body>
+</html>
