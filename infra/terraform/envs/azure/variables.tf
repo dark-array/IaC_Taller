@@ -63,6 +63,12 @@ variable "cloudflare_zone" {
   type        = string
 }
 
+variable "cloudflare_record_name" {
+  description = "Subdominio Cloudflare (ej. asistencia-azure)."
+  type        = string
+  default     = "asistencia-azure"
+}
+
 variable "owner" {
   description = "Responsable de los recursos."
   type        = string

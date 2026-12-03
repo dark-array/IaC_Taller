@@ -21,5 +21,6 @@ module "cloudflare" {
 
   zone_name         = var.cloudflare_zone
   api_url           = module.platform.api_url
+  record_name       = var.cloudflare_record_name
   enable_strict_ssl = false
 }

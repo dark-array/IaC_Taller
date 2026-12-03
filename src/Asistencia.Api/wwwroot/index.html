@@ -6,19 +6,23 @@
   <title>Asistencia IaC</title>
   <style>
     :root { font-family: "Segoe UI", system-ui, sans-serif; color: #0f172a; background: #f8fafc; }
-    body { margin: 0; padding: 1.5rem; max-width: 960px; margin-inline: auto; }
+    body { margin: 0; padding: 1.5rem; max-width: 1000px; margin-inline: auto; }
     h1 { margin: 0 0 .5rem; font-size: 1.75rem; }
     #info {
       background: #0f172a; color: #e2e8f0; padding: 1.25rem 1.5rem;
-      border-radius: 12px; font-size: 1.35rem; line-height: 1.5; margin: 1rem 0 1.5rem;
+      border-radius: 12px; font-size: 1.25rem; line-height: 1.5; margin: 1rem 0 1.5rem;
       white-space: pre-wrap;
     }
     table { width: 100%; border-collapse: collapse; background: #fff; }
-    th, td { text-align: left; padding: .65rem .75rem; border-bottom: 1px solid #e2e8f0; }
+    th, td { text-align: left; padding: .65rem .75rem; border-bottom: 1px solid #e2e8f0; vertical-align: middle; }
     th { background: #e2e8f0; }
-    form { display: flex; gap: .5rem; flex-wrap: wrap; margin-bottom: 1rem; }
-    input, button { padding: .55rem .75rem; font-size: 1rem; }
+    form#form, form.foto-form { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; margin-bottom: 1rem; }
+    input, button, label { padding: .55rem .75rem; font-size: 1rem; }
     button { cursor: pointer; background: #0369a1; color: #fff; border: 0; border-radius: 8px; }
+    button.danger { background: #b91c1c; }
+    button.secondary { background: #475569; }
+    img.foto { width: 48px; height: 48px; object-fit: cover; border-radius: 6px; background: #e2e8f0; }
+    .muted { color: #64748b; font-size: .9rem; }
   </style>
 </head>
 <body>
@@ -26,15 +30,26 @@
   <p>Misma app, distinto destino. El bloque grande es <code>/info</code>.</p>
   <div id="info">Cargando /info…</div>
 
+  <h2>Registrar asistencia</h2>
   <form id="form">
     <input name="nombre" placeholder="Nombre" required />
     <input name="carnet" placeholder="Carnet" required />
-    <button type="submit">Agregar</button>
+    <label><input type="checkbox" name="presente" checked /> Presente</label>
+    <button type="submit">Registrar</button>
   </form>
+  <p class="muted">Fecha se asigna al registrar. La foto se sube después por fila (Blob/S3/local según la nube).</p>
 
   <table>
     <thead>
-      <tr><th>Id</th><th>Nombre</th><th>Carnet</th><th>Presente</th><th>Fecha</th></tr>
+      <tr>
+        <th>Id</th>
+        <th>Foto</th>
+        <th>Nombre</th>
+        <th>Carnet</th>
+        <th>Presente</th>
+        <th>Fecha</th>
+        <th>Acciones</th>
+      </tr>
     </thead>
     <tbody id="rows"></tbody>
   </table>
@@ -46,24 +61,91 @@
       document.getElementById('info').textContent =
         `Nube: ${j.nube}\nRegión: ${j.region}\nHost: ${j.host}\nVersión: ${j.version}\nDespliegue: ${j.fechaDespliegue}\nStorage: ${j.storageProvider}`;
     }
+
+    function fotoCell(e) {
+      if (e.fotoUrl) return `<img class="foto" src="${e.fotoUrl}" alt="foto" />`;
+      return '<span class="muted">—</span>';
+    }
+
     async function loadEstudiantes() {
       const r = await fetch('/estudiantes');
       const list = await r.json();
-      document.getElementById('rows').innerHTML = list.map(e =>
-        `<tr><td>${e.id}</td><td>${e.nombre}</td><td>${e.carnet}</td><td>${e.presente}</td><td>${new Date(e.fecha).toLocaleString()}</td></tr>`
-      ).join('');
+      document.getElementById('rows').innerHTML = list.map(e => `
+        <tr data-id="${e.id}">
+          <td>${e.id}</td>
+          <td>${fotoCell(e)}</td>
+          <td>${e.nombre}</td>
+          <td>${e.carnet}</td>
+          <td>
+            <button type="button" class="secondary" data-toggle="${e.id}" data-presente="${e.presente}">
+              ${e.presente ? 'Sí' : 'No'}
+            </button>
+          </td>
+          <td>${new Date(e.fecha).toLocaleString()}</td>
+          <td>
+            <form class="foto-form" data-foto="${e.id}">
+              <input type="file" name="file" accept="image/*" required />
+              <button type="submit">Subir foto</button>
+            </form>
+            <button type="button" class="danger" data-del="${e.id}">Borrar</button>
+          </td>
+        </tr>
+      `).join('');
     }
+
     document.getElementById('form').addEventListener('submit', async (ev) => {
       ev.preventDefault();
       const fd = new FormData(ev.target);
       await fetch('/estudiantes', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ nombre: fd.get('nombre'), carnet: fd.get('carnet'), presente: true })
+        body: JSON.stringify({
+          nombre: fd.get('nombre'),
+          carnet: fd.get('carnet'),
+          presente: fd.get('presente') === 'on'
+        })
       });
       ev.target.reset();
+      ev.target.presente.checked = true;
       await loadEstudiantes();
     });
+
+    document.getElementById('rows').addEventListener('submit', async (ev) => {
+      const form = ev.target.closest('form[data-foto]');
+      if (!form) return;
+      ev.preventDefault();
+      const id = form.getAttribute('data-foto');
+      const file = form.file.files[0];
+      if (!file) return;
+      const body = new FormData();
+      body.append('file', file);
+      await fetch(`/estudiantes/${id}/foto`, { method: 'POST', body });
+      await loadEstudiantes();
+    });
+
+    document.getElementById('rows').addEventListener('click', async (ev) => {
+      const del = ev.target.closest('[data-del]');
+      if (del) {
+        await fetch(`/estudiantes/${del.getAttribute('data-del')}`, { method: 'DELETE' });
+        await loadEstudiantes();
+        return;
+      }
+      const tog = ev.target.closest('[data-toggle]');
+      if (tog) {
+        const id = tog.getAttribute('data-toggle');
+        const row = tog.closest('tr');
+        const presente = tog.getAttribute('data-presente') !== 'true';
+        const nombre = row.children[2].textContent;
+        const carnet = row.children[3].textContent;
+        await fetch(`/estudiantes/${id}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ nombre, carnet, presente, fecha: null })
+        });
+        await loadEstudiantes();
+      }
+    });
+
     loadInfo();
     loadEstudiantes();
     setInterval(loadInfo, 5000);

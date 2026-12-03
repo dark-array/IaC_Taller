@@ -7,7 +7,8 @@ max_replicas      = 5
 cpu               = 512
 memory            = 1024
 db_mode           = "dedicated"
-enable_cloudflare = true
-cloudflare_zone   = "tudominio.com"
+enable_cloudflare      = true
+cloudflare_zone        = "tudominio.com"
+cloudflare_record_name = "asistencia-aws"
 owner             = "equipo-iac"
 # TF_VAR_db_admin_password

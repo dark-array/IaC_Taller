@@ -19,6 +19,7 @@ module "cloudflare" {
   count  = var.enable_cloudflare ? 1 : 0
   source = "../../modules/cloudflare"
 
-  zone_name = var.cloudflare_zone
-  api_url   = module.platform.api_url
+  zone_name   = var.cloudflare_zone
+  api_url     = module.platform.api_url
+  record_name = var.cloudflare_record_name
 }
