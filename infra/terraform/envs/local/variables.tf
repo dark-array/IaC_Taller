@@ -69,7 +69,9 @@ variable "owner" {
 }
 
 variable "local_connection_string" {
-  description = "Conexión de SQL usada por Docker Compose."
+  description = "Conexión SQL de Compose. Override con TF_VAR_local_connection_string."
   type        = string
   sensitive   = true
+  # Mismo valor de demo que docker-compose.yml (solo laboratorio local).
+  default     = "Server=sql;Database=Asistencia;User Id=sa;Password=Your_password123;TrustServerCertificate=True;"
 }

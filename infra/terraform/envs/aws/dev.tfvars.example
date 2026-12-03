@@ -8,6 +8,6 @@ cpu               = 256
 memory            = 512
 db_mode           = "shared"
 enable_cloudflare = false
-cloudflare_zone   = "universidad.example"
+cloudflare_zone   = "tudominio.com"
 owner             = "equipo-iac"
-db_admin_password = "PLACEHOLDER_SOLO_TALLER"
+# NO poner passwords aquí. Usar: TF_VAR_db_admin_password

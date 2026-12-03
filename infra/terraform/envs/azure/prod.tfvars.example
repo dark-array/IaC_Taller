@@ -1,0 +1,13 @@
+project_name      = "asistencia"
+environment       = "prod"
+region            = "eastus2"
+image_tag         = "1.0.0"
+min_replicas      = 2
+max_replicas      = 5
+cpu               = 0.5
+memory            = "1Gi"
+db_mode           = "dedicated"
+enable_cloudflare = true
+cloudflare_zone   = "tudominio.com"
+owner             = "equipo-iac"
+# TF_VAR_sql_admin_password

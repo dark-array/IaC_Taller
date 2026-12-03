@@ -1,0 +1,14 @@
+project_name      = "asistencia"
+environment       = "dev"
+region            = "us-east-1"
+image_tag         = "local"
+min_replicas      = 1
+max_replicas      = 1
+cpu               = 0.5
+memory            = "512m"
+db_mode           = "shared"
+enable_cloudflare = false
+cloudflare_zone   = "localhost"
+owner             = "equipo-iac"
+# TF_VAR_local_connection_string (Docker Compose SQL)
+# LocalStack: AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test

@@ -11,11 +11,22 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
-var connectionString = builder.Configuration.GetConnectionString("Asistencia")
-    ?? Environment.GetEnvironmentVariable("ConnectionStrings__Asistencia")
-    ?? "Server=localhost,1433;Database=Asistencia;User Id=sa;Password=Your_password123;TrustServerCertificate=True;";
+var dbProvider = (builder.Configuration["Database:Provider"]
+    ?? Environment.GetEnvironmentVariable("Database__Provider")
+    ?? "sqlserver").ToLowerInvariant();
 
-builder.Services.AddDbContext<AsistenciaDbContext>(o => o.UseSqlServer(connectionString));
+if (dbProvider is "inmemory" or "memory")
+{
+    // Demo local sin Docker/SQL
+    builder.Services.AddDbContext<AsistenciaDbContext>(o => o.UseInMemoryDatabase("asistencia-local"));
+}
+else
+{
+    var connectionString = builder.Configuration.GetConnectionString("Asistencia")
+        ?? Environment.GetEnvironmentVariable("ConnectionStrings__Asistencia")
+        ?? "Server=localhost,1433;Database=Asistencia;User Id=sa;Password=Your_password123;TrustServerCertificate=True;";
+    builder.Services.AddDbContext<AsistenciaDbContext>(o => o.UseSqlServer(connectionString));
+}
 
 var storageProvider = (builder.Configuration["Storage:Provider"]
     ?? Environment.GetEnvironmentVariable("Storage__Provider")
@@ -56,11 +67,10 @@ var app = builder.Build();
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AsistenciaDbContext>();
-    // Solo migrar en SQL Server (demo). InMemory en pruebas usa EnsureCreated.
     if (db.Database.IsRelational())
-        db.Database.Migrate();
+        db.Database.Migrate(); // demo SQL Server
     else
-        db.Database.EnsureCreated();
+        db.Database.EnsureCreated(); // InMemory / Testing
 }
 
 app.UseSwagger();

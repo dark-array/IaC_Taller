@@ -2,8 +2,10 @@ using System.Net;
 using System.Net.Http.Json;
 using Asistencia.Api.Data;
 using Asistencia.Api.Models;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Asistencia.Api.Tests;
@@ -16,15 +18,26 @@ public class EstudianteEndpointsTests : IClassFixture<WebApplicationFactory<Prog
     {
         _client = factory.WithWebHostBuilder(builder =>
         {
+            builder.UseEnvironment("Testing");
             builder.ConfigureServices(services =>
             {
-                var descriptor = services.SingleOrDefault(d => d.ServiceType == typeof(DbContextOptions<AsistenciaDbContext>));
-                if (descriptor is not null) services.Remove(descriptor);
+                // EF Core 10: quitar SqlServer por completo antes de registrar InMemory.
+                foreach (var d in services.Where(IsEfRegistration).ToList())
+                    services.Remove(d);
 
-                services.AddDbContext<AsistenciaDbContext>(o => o.UseInMemoryDatabase("tests"));
+                services.AddDbContext<AsistenciaDbContext>(o =>
+                    o.UseInMemoryDatabase("asistencia-tests"));
             });
         }).CreateClient();
     }
+
+    private static bool IsEfRegistration(ServiceDescriptor d) =>
+        d.ServiceType == typeof(AsistenciaDbContext)
+        || d.ServiceType == typeof(DbContextOptions)
+        || d.ServiceType == typeof(DbContextOptions<AsistenciaDbContext>)
+        || d.ServiceType == typeof(IDbContextOptionsConfiguration<AsistenciaDbContext>)
+        || (d.ServiceType.IsGenericType
+            && d.ServiceType.GetGenericTypeDefinition() == typeof(DbContextOptions<>));
 
     [Fact]
     public async Task Health_Ok()

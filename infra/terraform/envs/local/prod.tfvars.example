@@ -1,13 +1,13 @@
 project_name      = "asistencia"
-environment       = "dev"
+environment       = "prod"
 region            = "us-east-1"
-image_tag         = "1.0.0"
+image_tag         = "local"
 min_replicas      = 1
 max_replicas      = 2
-cpu               = 256
-memory            = 512
+cpu               = 0.5
+memory            = "512m"
 db_mode           = "shared"
 enable_cloudflare = false
-cloudflare_zone   = "universidad.example"
+cloudflare_zone   = "localhost"
 owner             = "equipo-iac"
-db_admin_password = "REEMPLAZAR_POR_VARIABLE_SEGURA"
+# TF_VAR_local_connection_string

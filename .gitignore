@@ -15,14 +15,12 @@ uploads/
 secrets/
 credentials.json
 
-## Terraform
+## Terraform — nunca state ni tfvars reales
 **/.terraform/
 **/*.tfstate
 **/*.tfstate.*
 **/*.tfvars
-!**/dev.tfvars
-!**/prod.tfvars
-!**/terraform.tfvars.example
+!**/*.tfvars.example
 crash.log
 override.tf
 *_override.tf
@@ -37,6 +35,9 @@ dist/
 .idea/
 .DS_Store
 Thumbs.db
+
+## Bicep compile output
+**/main.json
 
 ## Docker
 *.log

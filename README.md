@@ -22,22 +22,28 @@ flowchart LR
 
 ## Requisitos
 
-- Docker + .NET 8 SDK
+- Docker + .NET 10 SDK
 - Terraform >= 1.9 (para plan/apply)
 - Opcional: Azure CLI, AWS CLI, Node 20 + Wrangler, Bicep
 
 ## Arranque rápido (sin nube)
 
-```bash
-make run
-# http://localhost:8080  → UI + /info + Swagger
+**Sin Docker (Windows):**
+```powershell
+.\scripts\run-local-api.ps1
+# http://localhost:8080/info
 ```
 
+**Con Docker + LocalStack (Codespaces / máquina con Docker):**
 ```bash
-make deploy CLOUD=local
+cp infra/terraform/envs/local/dev.tfvars.example infra/terraform/envs/local/dev.tfvars
+make plan CLOUD=local          # revisar plan
+make deploy-apply CLOUD=local CONFIRM=yes
 make info CLOUD=local
-make cf-dev   # ejemplo Wrangler en :8787
+make cf-dev                    # Wrangler :8787
 ```
+
+Variables sensibles: solo nombres en [docs/VARIABLES.md](docs/VARIABLES.md). Nunca commitear `*.tfvars` reales.
 
 ## Desplegar Azure / AWS
 
