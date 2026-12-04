@@ -23,12 +23,22 @@
     button.secondary { background: #475569; }
     img.foto { width: 48px; height: 48px; object-fit: cover; border-radius: 6px; background: #e2e8f0; }
     .muted { color: #64748b; font-size: .9rem; }
+    .acciones { display: flex; flex-direction: column; gap: .5rem; align-items: flex-start; }
+    #foto-dialog { border: 0; border-radius: 12px; padding: 1rem; max-width: min(90vw, 640px); }
+    #foto-dialog::backdrop { background: rgba(15, 23, 42, .65); }
+    #foto-dialog img { display: block; max-width: 100%; max-height: 70vh; margin: 0 auto 1rem; border-radius: 8px; }
+    #foto-dialog form { text-align: right; }
   </style>
 </head>
 <body>
   <h1>Asistencia — taller IaC</h1>
   <p>Misma app, distinto destino. El bloque grande es <code>/info</code>.</p>
   <div id="info">Cargando /info…</div>
+
+  <dialog id="foto-dialog">
+    <img id="foto-grande" alt="Foto del estudiante" />
+    <form method="dialog"><button type="submit" class="secondary">Cerrar</button></form>
+  </dialog>
 
   <h2>Registrar asistencia</h2>
   <form id="form">
@@ -82,11 +92,12 @@
             </button>
           </td>
           <td>${new Date(e.fecha).toLocaleString()}</td>
-          <td>
+          <td class="acciones">
             <form class="foto-form" data-foto="${e.id}">
               <input type="file" name="file" accept="image/*" required />
               <button type="submit">Subir foto</button>
             </form>
+            ${e.fotoUrl ? '<button type="button" class="secondary" data-ver-foto>Ver foto</button>' : ''}
             <button type="button" class="danger" data-del="${e.id}">Borrar</button>
           </td>
         </tr>
@@ -124,6 +135,15 @@
     });
 
     document.getElementById('rows').addEventListener('click', async (ev) => {
+      const ver = ev.target.closest('[data-ver-foto]');
+      if (ver) {
+        const img = ver.closest('tr')?.querySelector('img.foto');
+        if (!img?.src) return;
+        const grande = document.getElementById('foto-grande');
+        grande.src = img.src;
+        document.getElementById('foto-dialog').showModal();
+        return;
+      }
       const del = ev.target.closest('[data-del]');
       if (del) {
         await fetch(`/estudiantes/${del.getAttribute('data-del')}`, { method: 'DELETE' });
