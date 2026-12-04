@@ -7,7 +7,8 @@ on:
         description: Destino a destruir
         required: true
         type: choice
-        options: [azure, aws, local]
+        options: [aws, azure, local]
+        default: aws
       environment:
         description: Ambiente
         required: true
@@ -46,12 +47,22 @@ jobs:
         uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
-          aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
+          aws-region: ${{ vars.AWS_REGION || 'us-east-2' }}
+
+      - name: Ensure tfvars
+        working-directory: infra/terraform/envs/${{ github.event.inputs.cloud }}
+        run: |
+          ENV_FILE="${{ github.event.inputs.environment }}.tfvars"
+          if [ ! -f "$ENV_FILE" ]; then
+            cp "${{ github.event.inputs.environment }}.tfvars.example" "$ENV_FILE"
+          fi
 
       - name: Terraform destroy
         working-directory: infra/terraform/envs/${{ github.event.inputs.cloud }}
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          TF_VAR_db_admin_password: ${{ secrets.TF_VAR_db_admin_password }}
+          TF_VAR_sql_admin_password: ${{ secrets.TF_VAR_sql_admin_password }}
         run: |
           terraform init
           terraform destroy -auto-approve -var-file=${{ github.event.inputs.environment }}.tfvars

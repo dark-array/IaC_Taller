@@ -7,12 +7,14 @@ on:
         description: Destino
         required: true
         type: choice
-        options: [azure, aws]
+        options: [aws, azure]
+        default: aws
       environment:
         description: Ambiente
         required: true
         type: choice
         options: [dev, prod]
+        default: dev
   push:
     branches: [main]
 
@@ -25,8 +27,10 @@ jobs:
     runs-on: ubuntu-latest
     environment: ${{ github.event.inputs.environment || 'dev' }}
     env:
-      CLOUD: ${{ github.event.inputs.cloud || 'azure' }}
+      # Push a main → AWS por defecto. Manual: elegís aws|azure en el workflow.
+      CLOUD: ${{ github.event.inputs.cloud || 'aws' }}
       TF_VAR_environment: ${{ github.event.inputs.environment || 'dev' }}
+      AWS_REGION: ${{ vars.AWS_REGION || 'us-east-2' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -55,12 +59,40 @@ jobs:
         uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
-          aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Push image to Amazon ECR
+        if: env.CLOUD == 'aws'
+        env:
+          IMAGE_TAG: ${{ github.sha }}
+          ECR_REPO: asistencia-dev-api
+        run: |
+          ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
+          REGISTRY="${ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com"
+          aws ecr get-login-password --region "$AWS_REGION" \
+            | docker login --username AWS --password-stdin "$REGISTRY"
+          aws ecr describe-repositories --repository-names "$ECR_REPO" --region "$AWS_REGION" >/dev/null 2>&1 \
+            || aws ecr create-repository --repository-name "$ECR_REPO" --region "$AWS_REGION" >/dev/null
+          docker tag "asistencia-api:${IMAGE_TAG}" "${REGISTRY}/${ECR_REPO}:${IMAGE_TAG}"
+          docker push "${REGISTRY}/${ECR_REPO}:${IMAGE_TAG}"
+
+      - name: Ensure tfvars
+        working-directory: infra/terraform/envs/${{ env.CLOUD }}
+        run: |
+          ENV_FILE="${{ env.TF_VAR_environment }}.tfvars"
+          if [ ! -f "$ENV_FILE" ]; then
+            cp "${{ env.TF_VAR_environment }}.tfvars.example" "$ENV_FILE"
+            echo "Creado $ENV_FILE desde example (CI)."
+          fi
 
       - name: Terraform apply
         working-directory: infra/terraform/envs/${{ env.CLOUD }}
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          TF_VAR_db_admin_password: ${{ secrets.TF_VAR_db_admin_password }}
+          TF_VAR_sql_admin_password: ${{ secrets.TF_VAR_sql_admin_password }}
         run: |
           terraform init
-          terraform apply -auto-approve -var-file=${{ env.TF_VAR_environment }}.tfvars -var="image_tag=${{ github.sha }}"
+          terraform apply -auto-approve \
+            -var-file=${{ env.TF_VAR_environment }}.tfvars \
+            -var="image_tag=${{ github.sha }}"
