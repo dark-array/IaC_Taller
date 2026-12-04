@@ -4,6 +4,7 @@ using Asistencia.Api.Dtos;
 using Asistencia.Api.Models;
 using Asistencia.Api.Storage;
 using Azure.Storage.Blobs;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -68,9 +69,35 @@ using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AsistenciaDbContext>();
     if (db.Database.IsRelational())
-        db.Database.Migrate(); // demo SQL Server
+    {
+        EnsureSqlServerDatabaseExists(db);
+        db.Database.Migrate();
+    }
     else
         db.Database.EnsureCreated(); // InMemory / Testing
+}
+
+static void EnsureSqlServerDatabaseExists(DbContext db)
+{
+    var cs = db.Database.GetConnectionString();
+    if (string.IsNullOrWhiteSpace(cs))
+        return;
+
+    var target = new SqlConnectionStringBuilder(cs);
+    var dbName = string.IsNullOrWhiteSpace(target.InitialCatalog) ? "Asistencia" : target.InitialCatalog;
+    if (dbName.Equals("master", StringComparison.OrdinalIgnoreCase))
+        dbName = "Asistencia";
+
+    var master = new SqlConnectionStringBuilder(cs) { InitialCatalog = "master" };
+    using var conn = new SqlConnection(master.ConnectionString);
+    conn.Open();
+    using var cmd = conn.CreateCommand();
+    var safeName = dbName.Replace("]", "]]", StringComparison.Ordinal);
+    cmd.CommandText = $"IF DB_ID(N'{safeName.Replace("'", "''", StringComparison.Ordinal)}') IS NULL CREATE DATABASE [{safeName}];";
+    cmd.ExecuteNonQuery();
+
+    target.InitialCatalog = dbName;
+    db.Database.SetConnectionString(target.ConnectionString);
 }
 
 app.UseSwagger();
@@ -95,13 +122,20 @@ app.MapGet("/info", (IConfiguration config, IHostEnvironment env) =>
     });
 });
 
-app.MapGet("/estudiantes", async (AsistenciaDbContext db) =>
-    await db.Estudiantes.AsNoTracking().OrderByDescending(e => e.Fecha).ToListAsync());
+app.MapGet("/estudiantes", async (AsistenciaDbContext db, IFileStorage storage) =>
+{
+    var list = await db.Estudiantes.AsNoTracking().OrderByDescending(e => e.Fecha).ToListAsync();
+    foreach (var e in list)
+        e.FotoUrl = await ResolveFotoUrlAsync(e.FotoUrl, storage);
+    return list;
+});
 
-app.MapGet("/estudiantes/{id:int}", async (int id, AsistenciaDbContext db) =>
+app.MapGet("/estudiantes/{id:int}", async (int id, AsistenciaDbContext db, IFileStorage storage) =>
 {
     var item = await db.Estudiantes.AsNoTracking().FirstOrDefaultAsync(e => e.Id == id);
-    return item is null ? Results.NotFound() : Results.Ok(item);
+    if (item is null) return Results.NotFound();
+    item.FotoUrl = await ResolveFotoUrlAsync(item.FotoUrl, storage);
+    return Results.Ok(item);
 });
 
 app.MapPost("/estudiantes", async (EstudianteCreateDto dto, AsistenciaDbContext db) =>
@@ -151,9 +185,25 @@ app.MapPost("/estudiantes/{id:int}/foto", async (int id, IFormFile file, Asisten
     await using var stream = file.OpenReadStream();
     entity.FotoUrl = await storage.UploadAsync(name, stream, file.ContentType, CancellationToken.None);
     await db.SaveChangesAsync();
-    return Results.Ok(entity);
+
+    return Results.Ok(new
+    {
+        entity.Id,
+        entity.Nombre,
+        entity.Carnet,
+        entity.Fecha,
+        entity.Presente,
+        fotoUrl = await ResolveFotoUrlAsync(entity.FotoUrl, storage)
+    });
 }).DisableAntiforgery();
 
 app.Run();
+
+static async Task<string?> ResolveFotoUrlAsync(string? stored, IFileStorage storage)
+{
+    if (string.IsNullOrWhiteSpace(stored))
+        return stored;
+    return await storage.GetReadUrlAsync(stored);
+}
 
 public partial class Program;

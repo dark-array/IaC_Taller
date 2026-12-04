@@ -66,11 +66,13 @@ fi
 if [[ "$CLOUD" == "aws" ]]; then
   echo "==> Push ECR + Terraform AWS"
   AWS_ACCOUNT_ID="${AWS_ACCOUNT_ID:-$(aws sts get-caller-identity --query Account --output text)}"
-  AWS_REGION="${AWS_REGION:-us-east-1}"
-  ECR_URI="${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com/asistencia-api"
+  AWS_REGION="${AWS_REGION:-us-east-2}"
+  # Debe coincidir con el repo que crea Terraform: ${project}-${env}-api
+  ECR_REPO="${ECR_REPO:-asistencia-dev-api}"
+  ECR_URI="${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com/${ECR_REPO}"
   aws ecr get-login-password --region "$AWS_REGION" | docker login --username AWS --password-stdin "${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com"
-  aws ecr describe-repositories --repository-names asistencia-api --region "$AWS_REGION" >/dev/null 2>&1 || \
-    aws ecr create-repository --repository-name asistencia-api --region "$AWS_REGION" >/dev/null
+  aws ecr describe-repositories --repository-names "$ECR_REPO" --region "$AWS_REGION" >/dev/null 2>&1 || \
+    aws ecr create-repository --repository-name "$ECR_REPO" --region "$AWS_REGION" >/dev/null
   docker tag "asistencia-api:${IMAGE_TAG}" "${ECR_URI}:${IMAGE_TAG}"
   docker push "${ECR_URI}:${IMAGE_TAG}"
 fi

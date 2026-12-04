@@ -21,7 +21,7 @@ locals {
     owner       = var.owner
     managed_by  = "terraform"
   }
-  sql_connection = "Server=${aws_db_instance.main.address},1433;Database=master;User Id=${var.db_admin_login};Password=${var.db_admin_password};Encrypt=True;TrustServerCertificate=True;"
+  sql_connection = "Server=${aws_db_instance.main.address},1433;Database=Asistencia;User Id=${var.db_admin_login};Password=${var.db_admin_password};Encrypt=True;TrustServerCertificate=True;"
 }
 
 resource "aws_vpc" "main" {
@@ -65,7 +65,7 @@ resource "aws_route_table_association" "public" {
 }
 
 resource "aws_security_group" "alb" {
-  name        = "sg-alb-${local.prefix}-${local.suffix}"
+  name        = "alb-${local.prefix}-${local.suffix}"
   description = "HTTP publico para el ALB"
   vpc_id      = aws_vpc.main.id
 
@@ -87,7 +87,7 @@ resource "aws_security_group" "alb" {
 }
 
 resource "aws_security_group" "ecs" {
-  name        = "sg-ecs-${local.prefix}-${local.suffix}"
+  name        = "ecs-${local.prefix}-${local.suffix}"
   description = "Entrada desde el ALB"
   vpc_id      = aws_vpc.main.id
 
@@ -109,7 +109,7 @@ resource "aws_security_group" "ecs" {
 }
 
 resource "aws_security_group" "db" {
-  name        = "sg-db-${local.prefix}-${local.suffix}"
+  name        = "db-${local.prefix}-${local.suffix}"
   description = "SQL Server solo desde ECS"
   vpc_id      = aws_vpc.main.id
 
